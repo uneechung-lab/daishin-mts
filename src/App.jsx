@@ -9570,7 +9570,12 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
   });
   const [filterStartDate, setFilterStartDate] = useState(() => {
     const p = new URLSearchParams(window.location.search);
-    return p.get('screen7period') === '기간설정' ? '2025/01/01' : '2025/08/01';
+    const period = p.get('screen7period');
+    if (period === '기간설정') return '2025/01/01';
+    if (period === '1년') return '2024/09/01';
+    if (period === '6개월') return '2025/03/01';
+    if (period === '3개월') return '2025/06/01';
+    return '2025/08/01';
   });
   const [filterEndDate, setFilterEndDate] = useState(() => {
     const p = new URLSearchParams(window.location.search);
@@ -9904,7 +9909,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
     if (addNotification) addNotification('상담 예약이 취소되었습니다.', 'info');
   };
 
-  // Quick Period Chip Handler for Tab 2 (1개월 | 3개월 | 6개월 | 기간설정)
+  // Quick Period Chip Handler for Tab 2 (1개월 | 3개월 | 6개월 | 1년 | 기간설정)
   const handleSelectPeriodChip = (chip) => {
     setHistoryPeriodChip(chip);
     const end = new Date();
@@ -9916,6 +9921,9 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
       setFilterEndDate(formatSlashDate(end));
     } else if (chip === '6개월') {
       setFilterStartDate('2025/03/01');
+      setFilterEndDate(formatSlashDate(end));
+    } else if (chip === '1년') {
+      setFilterStartDate('2024/09/01');
       setFilterEndDate(formatSlashDate(end));
     } else if (chip === '기간설정') {
       setFilterStartDate('2025/01/01');
@@ -10607,7 +10615,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
             paddingBottom: '4px',
             borderBottom: isDark ? '1px solid #1e293b' : '1px solid #e2e8f0'
           }}>
-            {/* 4-Segmented Period Filter Bar */}
+            {/* 5-Segmented Period Filter Bar */}
             <div style={{
               display: 'flex',
               border: '1px solid #d1d5db',
@@ -10616,7 +10624,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
               margin: '0 12px 8px 12px',
               overflow: 'hidden'
             }}>
-              {['1개월', '3개월', '6개월', '기간설정'].map((period, idx) => {
+              {['1개월', '3개월', '6개월', '1년', '기간설정'].map((period, idx) => {
                 const isActive = historyPeriodChip === period;
                 return (
                   <button
@@ -10626,14 +10634,15 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
                     style={{
                       flex: 1,
                       padding: '7.5px 0',
-                      fontSize: '0.84rem',
+                      fontSize: '0.8rem',
                       fontWeight: isActive ? '700' : '400',
                       color: isActive ? '#111827' : '#6b7280',
                       backgroundColor: '#ffffff',
                       border: 'none',
-                      borderRight: idx < 3 ? '1px solid #e5e7eb' : 'none',
+                      borderRight: idx < 4 ? '1px solid #e5e7eb' : 'none',
                       outline: isActive ? '1.5px solid #111827' : 'none',
                       outlineOffset: '-1.5px',
+                      whiteSpace: 'nowrap',
                       cursor: 'pointer'
                     }}
                   >
