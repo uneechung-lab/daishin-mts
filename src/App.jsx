@@ -9520,7 +9520,19 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
   });
 
   // Popups / Modals State
-  const [alertPopup, setAlertPopup] = useState({ open: false, title: '', message: '' });
+  const [alertPopup, setAlertPopup] = useState(() => {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('screen7modal') === 'slot_closed') {
+      return {
+        open: true,
+        title: '안내',
+        message: '선택하신 상담가능시각이 마감되었습니다.\n다른 시각을 선택해 주세요.',
+        type: 'slot_closed',
+        closedSlot: p.get('screen7time') || ''
+      };
+    }
+    return { open: false, title: '', message: '', type: null, closedSlot: '' };
+  });
   const [completeModal, setCompleteModal] = useState(() => {
     const p = new URLSearchParams(window.location.search);
     if (p.get('screen7modal') === 'complete') {
@@ -9667,7 +9679,9 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
       } else {
         params.delete('screen7mode');
       }
-      if (completeModal.open) {
+      if (alertPopup.open && alertPopup.type === 'slot_closed') {
+        params.set('screen7modal', 'slot_closed');
+      } else if (completeModal.open) {
         params.set('screen7modal', 'complete');
       } else if (cancelConfirmModal) {
         params.set('screen7modal', 'cancel');
@@ -9693,7 +9707,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
         window.history.replaceState({}, '', newUrl);
       }
     }
-  }, [activeTab, reserveDate, selectedTime, selectedProducts, consultContent, phoneNumber, selectedAccount, existingReservation, completeModal.open, cancelConfirmModal, calendarModal.open, showAccountBottomSheet, historyPeriodChip, selectedHistoryItem]);
+  }, [activeTab, reserveDate, selectedTime, selectedProducts, consultContent, phoneNumber, selectedAccount, existingReservation, alertPopup.open, alertPopup.type, completeModal.open, cancelConfirmModal, calendarModal.open, showAccountBottomSheet, historyPeriodChip, selectedHistoryItem]);
 
   //Refs for smooth scroll on validation fail
   const dateRef = useRef(null);
@@ -9701,14 +9715,20 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
   const productRef = useRef(null);
   const phoneRef = useRef(null);
 
+  const [closedTimeSlots, setClosedTimeSlots] = useState(['14:00~15:00']); // 기본 마감 목업 + 동적 마감 반영
+  const [hasSimulatedSlotClose, setHasSimulatedSlotClose] = useState(false);
+
   const timeSlots = [
-    { label: '09:00~10:00', closed: false },
-    { label: '10:00~11:30', closed: false },
-    { label: '13:00~14:00', closed: false },
-    { label: '14:00~15:00', closed: true }, // 기본 마감 목업
-    { label: '15:00~16:00', closed: false },
-    { label: '16:00~17:00', closed: false }
-  ];
+    '09:00~10:00',
+    '10:00~11:30',
+    '13:00~14:00',
+    '14:00~15:00',
+    '15:00~16:00',
+    '16:00~17:00'
+  ].map(label => ({
+    label,
+    closed: closedTimeSlots.includes(label)
+  }));
 
   // Phone Auto-formatting
   const handlePhoneChange = (e) => {
@@ -9815,6 +9835,20 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
     }
 
     // New reservation mode
+    // 최초 예약 신청 시: 상담 예약 신청 정보 확인 팝업 노출 전에 시간대 마감 안내 알럿 노출
+    if (!hasSimulatedSlotClose) {
+      setHasSimulatedSlotClose(true);
+      setAlertPopup({
+        open: true,
+        title: '안내',
+        message: '선택하신 상담가능시각이 마감되었습니다.\n다른 시각을 선택해 주세요.',
+        type: 'slot_closed',
+        closedSlot: selectedTime
+      });
+      if (addNotification) addNotification('선택하신 상담가능시각이 마감되었습니다. 다른 시각을 선택해 주세요.', 'warning');
+      return;
+    }
+
     const newId = Date.now();
     const newRes = {
       id: newId,
@@ -9865,6 +9899,8 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
     setConsultContent('');
     setPhoneNumber('');
     setHighlightedField(null);
+    setClosedTimeSlots(['14:00~15:00']);
+    setHasSimulatedSlotClose(false);
     if (addNotification) addNotification('상담 예약이 취소되었습니다.', 'info');
   };
 
@@ -9968,6 +10004,9 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
         setCalendarModal(prev => ({ ...prev, open: false }));
         setAlertPopup({ open: true, title: '알림', message: '오늘 기준 30일 이내의 일자만\n선택 가능합니다.' });
         return;
+      }
+      if (formatted !== reserveDate) {
+        setClosedTimeSlots(['14:00~15:00']);
       }
       setReserveDate(formatted);
     } else if (target === 'filterStart') {
@@ -10722,7 +10761,16 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
                     ? '#de201e'
                     : item.status === '상담보류'
                     ? '#d97706'
-                    : (isDark ? '#f8fafc' : '#111827');
+                    : (isDark ? '#cbd5e1' : '#334155');
+
+                const statusBg =
+                  item.status === '상담예약'
+                    ? (isDark ? 'rgba(37, 99, 235, 0.18)' : '#eff6ff')
+                    : item.status === '상담취소'
+                    ? (isDark ? 'rgba(222, 32, 30, 0.18)' : '#fef2f2')
+                    : item.status === '상담보류'
+                    ? (isDark ? 'rgba(217, 119, 6, 0.18)' : '#fffbeb')
+                    : (isDark ? 'rgba(148, 163, 184, 0.16)' : '#f1f5f9');
 
                 return (
                   <div
@@ -10731,7 +10779,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
                     style={{
                       backgroundColor: isDark ? '#1e293b' : '#ffffff',
                       borderRadius: '10px',
-                      padding: '16px 16px 18px 16px',
+                      padding: '16px 16px 14px 16px',
                       border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
                       display: 'flex',
                       flexDirection: 'column',
@@ -10740,27 +10788,52 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
                       cursor: 'pointer'
                     }}
                   >
-                    {/* Row 1: 예약일시 */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem' }}>
-                      <span style={{ color: isDark ? '#94a3b8' : '#718096' }}>예약일시</span>
-                      <span style={{ fontWeight: '700', color: isDark ? '#cbd5e1' : '#1a202c' }}>{item.date} · {item.time}</span>
+                    {/* Top-left Status Badge */}
+                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '2px' }}>
+                      <span style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '3px 9px',
+                        borderRadius: '5px',
+                        backgroundColor: statusBg,
+                        color: statusColor,
+                        fontSize: '0.75rem',
+                        fontWeight: '700',
+                        lineHeight: '1.3'
+                      }}>
+                        {item.status}
+                      </span>
                     </div>
 
-                    {/* Row 2: 상담상품 */}
+                    {/* Row 1: 예약일자 */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem' }}>
+                      <span style={{ color: isDark ? '#94a3b8' : '#718096' }}>예약일자</span>
+                      <span style={{ fontWeight: '700', color: isDark ? '#cbd5e1' : '#1a202c' }}>{item.date}</span>
+                    </div>
+
+                    {/* Row 2: 예약시각 */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem' }}>
+                      <span style={{ color: isDark ? '#94a3b8' : '#718096' }}>예약시각</span>
+                      <span style={{ fontWeight: '700', color: isDark ? '#cbd5e1' : '#1a202c' }}>{item.timeSlot || item.time}</span>
+                    </div>
+
+                    {/* Row 3: 상담상품 */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem' }}>
                       <span style={{ color: isDark ? '#94a3b8' : '#718096' }}>상담상품</span>
                       <span style={{ fontWeight: '700', color: isDark ? '#cbd5e1' : '#1a202c' }}>{item.products.join(', ')}</span>
                     </div>
 
-                    {/* Row 3: 담당자 */}
+                    {/* Row 4: 담당상담원 */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem' }}>
                       <span style={{ color: isDark ? '#94a3b8' : '#718096' }}>담당상담원</span>
                       <span style={{ fontWeight: '600', color: isDark ? '#cbd5e1' : '#1a202c' }}>{managerDisplay}</span>
                     </div>
 
-                    {/* Row 4: 질문내용 -> 내용보기(언더라인) 선택시에 상세 화면 호출 */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem' }}>
-                      <span style={{ color: isDark ? '#94a3b8' : '#718096' }}>질문내용</span>
+                    {/* Divider line */}
+                    <div style={{ height: '1px', backgroundColor: isDark ? '#334155' : '#f1f5f9', margin: '4px 0 0 0' }} />
+
+                    {/* Bottom Centered Action: 내용보기 (라벨 없음) */}
+                    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', paddingTop: '2px' }}>
                       <span
                         onClick={(e) => {
                           e.stopPropagation();
@@ -10768,23 +10841,12 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
                         }}
                         style={{
                           fontWeight: '700',
-                          color: '#2563eb',
-                          textDecoration: 'underline',
-                          textUnderlineOffset: '3px',
+                          fontSize: '0.9rem',
+                          color: isDark ? '#60a5fa' : '#2563eb',
                           cursor: 'pointer'
                         }}
                       >
                         내용보기
-                      </span>
-                    </div>
-
-                    {/* Divider line (4페이지 연금수령 신청 조회/취소 스타일) */}
-                    <div style={{ height: '1px', backgroundColor: isDark ? '#334155' : '#f1f5f9', margin: '4px 0 2px 0' }} />
-
-                    {/* Bottom Centered Status Row */}
-                    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '4px 0 2px 0' }}>
-                      <span style={{ color: statusColor, fontWeight: '800', fontSize: '0.92rem' }}>
-                        {item.status}
                       </span>
                     </div>
                   </div>
@@ -11512,13 +11574,27 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
               fontWeight: '600',
               color: '#222222',
               lineHeight: '1.5',
-              wordBreak: 'keep-all'
+              wordBreak: 'keep-all',
+              whiteSpace: 'pre-line'
             }}>
               {alertPopup.message}
             </div>
             <button
               type="button"
-              onClick={() => setAlertPopup({ open: false, title: '', message: '' })}
+              onClick={() => {
+                if (alertPopup.type === 'slot_closed') {
+                  const targetSlot = alertPopup.closedSlot || selectedTime;
+                  if (targetSlot) {
+                    setClosedTimeSlots(prev => (prev.includes(targetSlot) ? prev : [...prev, targetSlot]));
+                  }
+                  setSelectedTime('');
+                  setHighlightedField('상담가능시각');
+                  if (timeRef.current && timeRef.current.scrollIntoView) {
+                    timeRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }
+                }
+                setAlertPopup({ open: false, title: '', message: '', type: null, closedSlot: '' });
+              }}
               style={{
                 width: '100%',
                 height: '46px',
