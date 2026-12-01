@@ -9720,7 +9720,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
       formatted = `${raw.slice(0, 3)}-${raw.slice(3, 7)}-${raw.slice(7)}`;
     }
     setPhoneNumber(formatted);
-    if (highlightedField === '연락받으실 전화번호') setHighlightedField(null);
+    if (highlightedField === '휴대폰번호') setHighlightedField(null);
   };
 
   // Toggle Consultation Product (복수 선택 가능)
@@ -9759,7 +9759,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
     }
     const cleanPhone = phoneNumber.replace(/\D/g, '');
     if (!cleanPhone || cleanPhone.length < 10) {
-      triggerValidationAlert('연락받으실 전화번호', phoneRef);
+      triggerValidationAlert('휴대폰번호', phoneRef);
       return;
     }
 
@@ -10360,17 +10360,17 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
               </div>
             </div>
 
-            {/* 6. 연락받으실 전화번호 (필수, 기본 미입력 상태) */}
+            {/* 6. 휴대폰번호 (필수, 기본 미입력 상태) */}
             <div ref={phoneRef} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <label style={{ fontSize: '0.78rem', fontWeight: '600', color: isDark ? '#cbd5e1' : '#333333' }}>
-                연락받으실 전화번호
+                휴대폰번호
               </label>
               <div style={{
                 position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
                 border: 'none',
-                borderBottom: highlightedField === '연락받으실 전화번호'
+                borderBottom: highlightedField === '휴대폰번호'
                   ? '2px solid #de201e'
                   : (isDark ? '1px solid #334155' : '1px solid #e5e7eb'),
                 borderRadius: '0px',
@@ -10398,7 +10398,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
                   <button
                     type="button"
                     onClick={() => setPhoneNumber('')}
-                    title="전화번호 초기화"
+                    title="휴대폰번호 초기화"
                     style={{
                       position: 'absolute',
                       right: '2px',
@@ -10418,6 +10418,14 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
                   </button>
                 )}
               </div>
+              <span style={{
+                fontSize: '0.72rem',
+                color: isDark ? '#94a3b8' : '#888888',
+                marginTop: '4px',
+                lineHeight: '1.4'
+              }}>
+                연락받으실 수 있는 휴대폰번호로 입력해주세요
+              </span>
             </div>
 
             {/* 7. 유의사항 안내 영역 */}
