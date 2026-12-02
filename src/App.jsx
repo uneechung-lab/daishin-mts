@@ -5946,7 +5946,7 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
   const [selectedBank, setSelectedBank] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const prefix = isToBe ? 'tobe' : 'asis';
-    return params.get(`${prefix}SelectedBank`) || '';
+    return params.get(`${prefix}SelectedBank`) || (isToBe ? '대신증권' : '');
   });
   const [selectedYear, setSelectedYear] = useState(2032);
   const [selectedMonth, setSelectedMonth] = useState(2);
@@ -5967,7 +5967,7 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
   const [directAccountNumber, setDirectAccountNumber] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const prefix = isToBe ? 'tobe' : 'asis';
-    return params.get(`${prefix}DirectAccountNumber`) || '';
+    return params.get(`${prefix}DirectAccountNumber`) || (isToBe ? '200-233354-82' : '');
   });
   const [immediateAmount, setImmediateAmount] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -6341,6 +6341,69 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
     setShowDatePicker(false);
   };
 
+  // TO-BE 연금수령 예상 지급 정보 계산 (총평가금액 및 수령 개시 일자 기준)
+  const TOTAL_EVAL_AMOUNT = currentAccount.includes('200-233354') ? 85000000 : 42000000;
+
+  const addMonthsSafe = (year, month, day, monthsToAdd) => {
+    const totalMonths = (year * 12 + (month - 1)) + monthsToAdd;
+    const targetYear = Math.floor(totalMonths / 12);
+    const targetMonth = (totalMonths % 12) + 1;
+    const maxDayInTargetMonth = new Date(targetYear, targetMonth, 0).getDate();
+    const targetDay = Math.min(day, maxDayInTargetMonth);
+    return { year: targetYear, month: targetMonth, day: targetDay };
+  };
+
+  const getExpectedPayoutInfo = () => {
+    if (!isToBe) return null;
+    const periodMeta = {
+      '월': { perYear: 12, monthStep: 1 },
+      '분기': { perYear: 4, monthStep: 3 },
+      '반기': { perYear: 2, monthStep: 6 },
+      '년': { perYear: 1, monthStep: 12 }
+    };
+    const { perYear, monthStep } = periodMeta[selectedPeriod] || periodMeta['월'];
+
+    const dateParts = (startDateStr || '2032.02.23').split('.').map(n => parseInt(n, 10));
+    const startY = dateParts[0] || 2032;
+    const startM = dateParts[1] || 2;
+    const startD = dateParts[2] || 23;
+
+    if (selectedMethod === '기간 선택형') {
+      const rawPeriod = (customPeriod || '').replace(/\D/g, '');
+      const years = rawPeriod ? parseInt(rawPeriod, 10) : 10;
+      if (!years || years < 1 || years > 50) {
+        return { countText: '- 회', amountText: '- 원', endDateText: '-' };
+      }
+      const expectedCount = years * perYear;
+      const expectedAmount = Math.floor(TOTAL_EVAL_AMOUNT / expectedCount);
+      const endDate = addMonthsSafe(startY, startM, startD, (expectedCount - 1) * monthStep);
+      return {
+        countText: `${expectedCount.toLocaleString()} 회`,
+        amountText: `${expectedAmount.toLocaleString()}원`,
+        endDateText: `${endDate.year}년 ${String(endDate.month).padStart(2, '0')}월 ${String(endDate.day).padStart(2, '0')}일`
+      };
+    }
+
+    if (selectedMethod === '금액 선택형') {
+      const rawAmount = (customAmount || '').replace(/\D/g, '');
+      const unitAmount = rawAmount ? parseInt(rawAmount, 10) : 0;
+      if (!unitAmount || unitAmount <= 0) {
+        return { countText: '- 회', amountText: null, endDateText: '-' };
+      }
+      const expectedCount = Math.ceil(TOTAL_EVAL_AMOUNT / unitAmount);
+      const endDate = addMonthsSafe(startY, startM, startD, (expectedCount - 1) * monthStep);
+      return {
+        countText: `${expectedCount.toLocaleString()} 회`,
+        amountText: null,
+        endDateText: `${endDate.year}년 ${String(endDate.month).padStart(2, '0')}월 ${String(endDate.day).padStart(2, '0')}일`
+      };
+    }
+
+    return null;
+  };
+
+  const expectedPayoutInfo = getExpectedPayoutInfo();
+
   return (
     <div style={containerStyle}>
       {/* Top Phone Header Mock */}
@@ -6606,6 +6669,14 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
               연금수령 신청내역
             </div>
 
+            {/* 연금개시 실제가능일 (TO-BE 추가: TR0532 연금지급신청가능일) */}
+            {isToBe && (
+              <div>
+                <label style={labelStyle}>연금개시 실제가능일</label>
+                <input type="text" value="2032.02.23" readOnly style={{ ...inputStyle, borderBottom: 'none', backgroundColor: isDark ? '#1e293b' : '#f1f5f9', padding: '10px 12px', borderRadius: '4px' }} />
+              </div>
+            )}
+
             {/* 기산일자 */}
             <div>
               <label style={labelStyle}>연금수령 기산일자</label>
@@ -6703,13 +6774,79 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
                       <span style={{ fontSize: '0.72rem', color: '#6b7280', display: 'block', marginTop: '6px', paddingLeft: '4px' }}>
                         ※ 최소1년 ~ 최대50년 까지 가능합니다.
                       </span>
+                      {expectedPayoutInfo && (
+                        <div style={{
+                          marginTop: '12px',
+                          padding: '12px 14px',
+                          borderRadius: '8px',
+                          backgroundColor: isDark ? '#1e293b' : '#f8fafc',
+                          border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
+                            <span style={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: '500' }}>예상지급횟수</span>
+                            <span style={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: '700' }}>{expectedPayoutInfo.countText}</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
+                            <span style={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: '500' }}>예상지급금액</span>
+                            <span style={{ color: '#2563eb', fontWeight: '700' }}>{expectedPayoutInfo.amountText}</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
+                            <span style={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: '500' }}>예상종료년월</span>
+                            <span style={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: '700' }}>{expectedPayoutInfo.endDateText}</span>
+                          </div>
+                          <div style={{
+                            borderTop: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
+                            paddingTop: '6px',
+                            marginTop: '2px',
+                            fontSize: '0.68rem',
+                            color: isDark ? '#94a3b8' : '#6b7280'
+                          }}>
+                            ※ 총평가금액({TOTAL_EVAL_AMOUNT.toLocaleString()}원) 및 수령 개시 일자 기준
+                          </div>
+                        </div>
+                      )}
                     </>
                   )}
                   {selectedMethod === '한도 수령형' && (
                     renderStyledInput("11,876 원", () => {}, "", "limit", false, true)
                   )}
                   {selectedMethod === '금액 선택형' && (
-                    renderStyledInput(customAmount, setCustomAmount, "2,500,000 원", "amount", true)
+                    <>
+                      {renderStyledInput(customAmount, setCustomAmount, "2,500,000 원", "amount", true)}
+                      {expectedPayoutInfo && (
+                        <div style={{
+                          marginTop: '12px',
+                          padding: '12px 14px',
+                          borderRadius: '8px',
+                          backgroundColor: isDark ? '#1e293b' : '#f8fafc',
+                          border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
+                            <span style={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: '500' }}>예상지급횟수</span>
+                            <span style={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: '700' }}>{expectedPayoutInfo.countText}</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
+                            <span style={{ color: isDark ? '#94a3b8' : '#64748b', fontWeight: '500' }}>예상종료년월</span>
+                            <span style={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: '700' }}>{expectedPayoutInfo.endDateText}</span>
+                          </div>
+                          <div style={{
+                            borderTop: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
+                            paddingTop: '6px',
+                            marginTop: '2px',
+                            fontSize: '0.68rem',
+                            color: isDark ? '#94a3b8' : '#6b7280'
+                          }}>
+                            ※ 총평가금액({TOTAL_EVAL_AMOUNT.toLocaleString()}원) 및 수령 개시 일자 기준
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </>
@@ -7417,9 +7554,11 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
             </div>
 
             {/* Title Area */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '12px' }}>
               <span style={{ fontSize: '1.25rem', fontWeight: '800', color: '#1a202c', letterSpacing: '-0.5px' }}>금융기관 선택</span>
-              <span style={{ fontSize: '0.9rem', fontWeight: '600', color: '#718096', marginTop: '12px' }}>은행</span>
+              {!isToBe && (
+                <span style={{ fontSize: '0.9rem', fontWeight: '600', color: '#718096', marginTop: '12px' }}>은행</span>
+              )}
             </div>
 
             {/* Bank List Container */}
@@ -7432,6 +7571,44 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
               paddingBottom: '20px',
               boxSizing: 'border-box'
             }}>
+              {isToBe && (
+                <>
+                  <span style={{ fontSize: '0.9rem', fontWeight: '600', color: '#718096', marginTop: '4px', marginBottom: '-8px' }}>증권</span>
+                  <div
+                    onClick={() => {
+                      setSelectedBank('대신증권');
+                      setShowBankPicker(false);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      cursor: 'pointer',
+                      padding: '4px 0'
+                    }}
+                  >
+                    <div style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      backgroundColor: '#0052a4',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#ffffff',
+                      fontSize: '0.62rem',
+                      fontWeight: '800'
+                    }}>
+                      대신
+                    </div>
+                    <span style={{ fontSize: '1.02rem', fontWeight: selectedBank === '대신증권' ? '700' : '500', color: '#1a202c' }}>
+                      대신증권
+                    </span>
+                  </div>
+                  <div style={{ height: '1px', backgroundColor: '#f1f5f9', margin: '-4px 0' }} />
+                  <span style={{ fontSize: '0.9rem', fontWeight: '600', color: '#718096', marginBottom: '-8px' }}>은행</span>
+                </>
+              )}
               {[
                 { name: '경남은행', code: '039', color: '#d32f2f' },
                 { name: '광주은행', code: '034', color: '#0288d1' },
@@ -7597,10 +7774,12 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {/* Account 1 */}
+              {/* Account 1 (82번 종합계좌 정상) */}
               <div 
                 onClick={() => {
                   setCurrentAccount('200-233354(32) 김대신');
+                  setSelectedBank('대신증권');
+                  setDirectAccountNumber('200-233354-82');
                   setShowAccountBottomSheet(false);
                 }}
                 style={{
@@ -7623,10 +7802,12 @@ function PensionReceiptRequestView({ isDark, isToBe, onBackClick, isDrawerOpen, 
                 )}
               </div>
 
-              {/* Account 2 */}
+              {/* Account 2 (82번 종합계좌 비정상: 기본세팅값 없이 기존유지) */}
               <div 
                 onClick={() => {
                   setCurrentAccount('161-119731(41) 김대신');
+                  setSelectedBank('');
+                  setDirectAccountNumber('');
                   setShowAccountBottomSheet(false);
                 }}
                 style={{
@@ -28560,17 +28741,23 @@ const renderScreen6Balance = (mode, isSwitchOff = false) => {
                   <li style={{ wordBreak: 'keep-all', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
                     <span style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#00c3a5', color: '#fff', fontSize: '11px', fontWeight: 'bold' }}>3</span>
                     <div>
-                      <strong style={{ color: isDark ? '#cbd5e1' : '#374151' }}>수령계좌 선택:</strong> 금융기관 선택 프로세스는 원뎁스(1-Depth) 바텀시트 또는 팝업으로 제공하여 이탈을 방지함.
+                      <strong style={{ color: isDark ? '#cbd5e1' : '#374151' }}>연금개시 실제가능일 및 예상 지급 정보:</strong> 연금수령 기산일자 상단에 연금개시 실제가능일(TR0532 기준)을 추가 표기하며, 수령 유형에 따라 기간 선택형(예상지급횟수·예상지급금액·예상종료년월) 및 금액 선택형(예상지급횟수·예상종료년월)을 총평가금액과 개시일자 기준으로 자동 산출함.
                     </div>
                   </li>
                   <li style={{ wordBreak: 'keep-all', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
                     <span style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#00c3a5', color: '#fff', fontSize: '11px', fontWeight: 'bold' }}>4</span>
                     <div>
-                      <strong style={{ color: isDark ? '#cbd5e1' : '#374151' }}>연락처 및 계좌 입력:</strong> 연락처 입력 및 수령계좌 직접 입력 필드 선택 시, 문자가 아닌 '휴대폰 숫자 패드'가 자동으로 활성화되도록 인터랙션을 정의함.
+                      <strong style={{ color: isDark ? '#cbd5e1' : '#374151' }}>수령계좌 기본세팅 및 선택:</strong> 연금개시 종합계좌의 82번 계좌가 정상인 경우 수령계좌를 '대신증권' 및 해당 종합계좌(-82)로 기본세팅하며(82번 비정상 시 미세팅 유지), 금융기관 선택은 원뎁스(1-Depth) 바텀시트로 제공함.
                     </div>
                   </li>
                   <li style={{ wordBreak: 'keep-all', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
                     <span style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#00c3a5', color: '#fff', fontSize: '11px', fontWeight: 'bold' }}>5</span>
+                    <div>
+                      <strong style={{ color: isDark ? '#cbd5e1' : '#374151' }}>연락처 및 계좌 입력:</strong> 연락처 입력 및 수령계좌 직접 입력 필드 선택 시, 문자가 아닌 '휴대폰 숫자 패드'가 자동으로 활성화되도록 인터랙션을 정의함.
+                    </div>
+                  </li>
+                  <li style={{ wordBreak: 'keep-all', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+                    <span style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#00c3a5', color: '#fff', fontSize: '11px', fontWeight: 'bold' }}>6</span>
                     <div>
                       <strong style={{ color: isDark ? '#cbd5e1' : '#374151' }}>유의사항 확인:</strong> 체크박스 선택 시 연금저축계좌 개시/해지 및 중도인출 관련 안내 팝업을 확인해야 체크 가능함.
                     </div>
