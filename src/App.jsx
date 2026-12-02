@@ -11251,7 +11251,7 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
           }}>
             <div>
               <h2 style={{ fontSize: '1.45rem', fontWeight: '700', margin: '0 0 8px 0', color: '#111827' }}>
-                상세 상담내역입니다.
+                상세 상담내역입니다
               </h2>
               <p style={{ fontSize: '1.02rem', color: '#4b5563', margin: 0 }}>
                 현재 <span style={{
@@ -11281,9 +11281,16 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', color: '#4b5563' }}>
-                <span style={{ color: '#64748b', fontWeight: '500' }}>예약일시</span>
+                <span style={{ color: '#64748b', fontWeight: '500' }}>예약일자</span>
                 <span style={{ fontWeight: '600', color: '#111827' }}>
-                  {selectedHistoryItem.date} · {selectedHistoryItem.time}
+                  {selectedHistoryItem.date}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', color: '#4b5563' }}>
+                <span style={{ color: '#64748b', fontWeight: '500' }}>예약시각</span>
+                <span style={{ fontWeight: '600', color: '#111827' }}>
+                  {selectedHistoryItem.timeSlot || selectedHistoryItem.time}
                 </span>
               </div>
 
@@ -11315,9 +11322,9 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
               {/* Divider */}
               <div style={{ height: '1px', backgroundColor: '#e2e8f0', margin: '4px 0' }} />
 
-              {/* 질문내용 섹션 */}
+              {/* 상담내용 섹션 */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontSize: '0.92rem', color: '#64748b', fontWeight: '600' }}>질문내용</span>
+                <span style={{ fontSize: '0.92rem', color: '#64748b', fontWeight: '600' }}>상담내용</span>
                 <div style={{
                   backgroundColor: '#f8fafc',
                   border: '1px solid #e2e8f0',
@@ -11332,9 +11339,9 @@ function PensionConsultationView({ isDark, isToBe = true, isFigmaExportMode = fa
                 </div>
               </div>
 
-              {/* 상담내용(답변) 섹션 */}
+              {/* 답변내용 섹션 */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontSize: '0.92rem', color: '#64748b', fontWeight: '600' }}>상담내용</span>
+                <span style={{ fontSize: '0.92rem', color: '#64748b', fontWeight: '600' }}>답변내용</span>
                 <div style={{
                   backgroundColor: selectedHistoryItem.status === '상담완료' ? '#eff6ff' : '#f8fafc',
                   border: selectedHistoryItem.status === '상담완료' ? '1px solid #bfdbfe' : '1px solid #e2e8f0',
