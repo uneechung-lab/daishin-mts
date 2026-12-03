@@ -23490,7 +23490,68 @@ const renderScreen6Balance = (mode, isSwitchOff = false) => {
     );
   };
 
-  const renderScreen6ToBeMenu = (isPage5 = false, isToBe = true) => {
+  const renderPensionConsultationTopBanner = (onClickHandler) => (
+    <div
+      onClick={onClickHandler}
+      style={{
+        width: '100%',
+        minHeight: '90px',
+        padding: '15px 10px 14px 16px',
+        background: isDark
+          ? 'linear-gradient(180deg, #1e293b 0%, #172033 65%, #0f172a 100%)'
+          : 'linear-gradient(180deg, #fafafa 0%, #f4f5f8 56%, #e3e6eb 82%, #cdd2d9 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '6px',
+        boxSizing: 'border-box',
+        position: 'relative',
+        overflow: 'hidden',
+        flexShrink: 0,
+        cursor: 'pointer'
+      }}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', zIndex: 1, flex: 1, minWidth: 0 }}>
+        <div style={{
+          fontSize: '0.96rem',
+          fontWeight: '800',
+          color: isDark ? '#f8fafc' : '#111111',
+          lineHeight: '1.28',
+          letterSpacing: '-0.6px',
+          wordBreak: 'keep-all'
+        }}>
+          <div>연금이 궁금할 땐</div>
+          <div>퇴직연금 상담예약</div>
+        </div>
+        <div style={{
+          fontSize: '0.67rem',
+          fontWeight: '500',
+          color: isDark ? '#cbd5e1' : '#4b5563',
+          marginTop: '6px',
+          letterSpacing: '-0.45px',
+          whiteSpace: 'nowrap'
+        }}>
+          원하는 시간에 상담을 예약해 보세요
+        </div>
+      </div>
+      <img
+        src="/reserv.png"
+        alt="퇴직연금 상담예약"
+        style={{
+          width: '62px',
+          height: '62px',
+          objectFit: 'contain',
+          flexShrink: 0,
+          zIndex: 1,
+          filter: isDark
+            ? 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45))'
+            : 'drop-shadow(0 5px 6px rgba(45, 55, 90, 0.22))'
+        }}
+      />
+    </div>
+  );
+
+  const renderScreen6ToBeMenu = (isPage5 = false, isToBe = true, onConsultationClick = null) => {
     return (
       <>
         {/* Status Bar */}
@@ -23636,14 +23697,15 @@ const renderScreen6Balance = (mode, isSwitchOff = false) => {
           {/* Right menu content */}
           <div style={{
             flex: 1,
-            padding: '18px 16px',
+            padding: onConsultationClick ? '0' : '18px 16px',
             overflowY: 'auto',
             backgroundColor: isDark ? '#121826' : '#ffffff',
             display: 'flex',
             flexDirection: 'column',
             boxSizing: 'border-box'
           }}>
-            <div>
+            {onConsultationClick && renderPensionConsultationTopBanner(onConsultationClick)}
+            <div style={onConsultationClick ? { padding: '18px 16px' } : undefined}>
               {!isPage5 && (
                 <>
                   <div style={{ fontSize: '1.05rem', fontWeight: '800', color: '#4750b3', marginBottom: '16px' }}>MY 퇴직연금</div>
@@ -28033,14 +28095,23 @@ const renderScreen6Balance = (mode, isSwitchOff = false) => {
                     {/* Right menu content */}
                     <div style={{
                       flex: 1,
-                      padding: '18px 16px',
+                      padding: '0',
                       overflowY: 'auto',
                       backgroundColor: isDark ? '#121826' : '#ffffff',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '24px',
                       boxSizing: 'border-box'
                     }}>
+                      {/* 연금탭 최상단 상담예약 배너 */}
+                      {renderPensionConsultationTopBanner(() => setScreen7ToBeSubScreen('consultation'))}
+
+                      <div style={{
+                        padding: '18px 16px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '24px',
+                        boxSizing: 'border-box'
+                      }}>
                       {screen7SelectedCategory === 'IRP/퇴직연금' ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                           {/* 1. 상품 매매 */}
@@ -28102,6 +28173,7 @@ const renderScreen6Balance = (mode, isSwitchOff = false) => {
                           ))}
                         </div>
                       )}
+                      </div>
                     </div>
                   </div>
 
@@ -28161,7 +28233,7 @@ const renderScreen6Balance = (mode, isSwitchOff = false) => {
                 }}>
                   {screen7ToBeSubScreen === 'menu' ? (
                     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                      {renderScreen6ToBeMenu(false, true)}
+                      {renderScreen6ToBeMenu(false, true, () => setScreen7ToBeSubScreen('consultation'))}
                     </div>
                   ) : (
                     <PensionConsultationView
